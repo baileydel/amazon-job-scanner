@@ -2,21 +2,59 @@ import { fetchJobCards, fetchSchedulesForJob } from './fetchJobs.js';
 
 let oldJobs = []; // Store the old jobs inside jobManager
 
-// Function to get jobs that were added
-export const getAdded = (newJobs) => {
-    const oldJobIds = oldJobs.map(job => job.jobId);
-    return newJobs.filter(job => !oldJobIds.includes(job.jobId));
+// Function to compare schedules and get added schedules
+const getAddedSchedules = (oldSchedules, newSchedules) => {
+    const oldScheduleIds = oldSchedules.map(schedule => schedule.scheduleId);
+    return newSchedules.filter(schedule => !oldScheduleIds.includes(schedule.scheduleId));
 };
 
-// Function to get jobs that were removed
+// Function to compare schedules and get removed schedules
+const getRemovedSchedules = (oldSchedules, newSchedules) => {
+    const newScheduleIds = newSchedules.map(schedule => schedule.scheduleId);
+    return oldSchedules.filter(schedule => !newScheduleIds.includes(schedule.scheduleId));
+};
+
+// Function to get jobs that were added or had schedules added
+export const getAdded = (newJobs) => {
+    return newJobs.map(newJob => {
+        const oldJob = oldJobs.find(job => job.jobId === newJob.jobId);
+        if (!oldJob) {
+            // Job was added
+            return { ...newJob, schedulesAdded: newJob.schedules, schedulesRemoved: [] };
+        }
+
+        // Job already existed, check for schedule changes
+        const schedulesAdded = getAddedSchedules(oldJob.schedules, newJob.schedules);
+        if (schedulesAdded.length > 0) {
+            return { ...newJob, schedulesAdded, schedulesRemoved: [] };
+        }
+
+        return null; // No changes for this job
+    }).filter(job => job !== null); // Remove nulls (jobs without changes)
+};
+
+// Function to get jobs that were removed or had schedules removed
 export const getRemoved = (newJobs) => {
-    const newJobIds = newJobs.map(job => job.jobId);
-    return oldJobs.filter(job => !newJobIds.includes(job.jobId));
+    return oldJobs.map(oldJob => {
+        const newJob = newJobs.find(job => job.jobId === oldJob.jobId);
+        if (!newJob) {
+            // Job was removed
+            return { ...oldJob, schedulesAdded: [], schedulesRemoved: oldJob.schedules };
+        }
+
+        // Job still exists, check for schedule changes
+        const schedulesRemoved = getRemovedSchedules(oldJob.schedules, newJob.schedules);
+        if (schedulesRemoved.length > 0) {
+            return { ...oldJob, schedulesAdded: [], schedulesRemoved };
+        }
+
+        return null; // No changes for this job
+    }).filter(job => job !== null); // Remove nulls (jobs without changes)
 };
 
 // Function to update the oldJobs with newJobs after comparison
 export const updateOldJobs = (newJobs) => {
-    oldJobs = newJobs; // Update the internal oldJobs after comparison
+    oldJobs = [...newJobs]; // Update the internal oldJobs after comparison
 };
 
 // Fetch all jobs along with their schedules
