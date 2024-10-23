@@ -1,60 +1,52 @@
 import { fetchJobCards, fetchSchedulesForJob } from './fetchJobs.js';
 
-let oldJobs = []; // Store the old jobs inside jobManager
+let currentJobs = []; // Store the current jobs inside jobManager
 
 // Function to compare schedules and get added schedules
-const getAddedSchedules = (oldSchedules, newSchedules) => {
-    const oldScheduleIds = oldSchedules.map(schedule => schedule.scheduleId);
-    return newSchedules.filter(schedule => !oldScheduleIds.includes(schedule.scheduleId));
+const getAddedSchedules = (currentSchedules, newSchedules) => {
+    const currentScheduleIds = currentSchedules.map(schedule => schedule.scheduleId);
+    return newSchedules.filter(schedule => !currentScheduleIds.includes(schedule.scheduleId));
 };
 
 // Function to compare schedules and get removed schedules
-const getRemovedSchedules = (oldSchedules, newSchedules) => {
+const getRemovedSchedules = (currentSchedules, newSchedules) => {
     const newScheduleIds = newSchedules.map(schedule => schedule.scheduleId);
-    return oldSchedules.filter(schedule => !newScheduleIds.includes(schedule.scheduleId));
+    return currentSchedules.filter(schedule => !newScheduleIds.includes(schedule.scheduleId));
 };
 
-// Function to get jobs that were added or had schedules added
+// Function to get jobs that were added or had schedules added/removed
 export const getAdded = (newJobs) => {
     return newJobs.map(newJob => {
-        const oldJob = oldJobs.find(job => job.jobId === newJob.jobId);
-        if (!oldJob) {
-            // Job was added
-            return { ...newJob, schedulesAdded: newJob.schedules, schedulesRemoved: [] };
+        const currentJob = currentJobs.find(job => job.jobId === newJob.jobId);
+
+        if (!currentJob) {
+            // Job was added, so all schedules are new
+            return { ...newJob, schedulesAdded: newJob.schedules, schedulesRemoved: [], jobLink: newJob.jobLink };
         }
 
-        // Job already existed, check for schedule changes
-        const schedulesAdded = getAddedSchedules(oldJob.schedules, newJob.schedules);
-        if (schedulesAdded.length > 0) {
-            return { ...newJob, schedulesAdded, schedulesRemoved: [] };
+        // Job exists, check for schedule changes
+        const schedulesAdded = getAddedSchedules(currentJob.schedules, newJob.schedules);
+        const schedulesRemoved = getRemovedSchedules(currentJob.schedules, newJob.schedules);
+
+        if (schedulesAdded.length > 0 || schedulesRemoved.length > 0) {
+            return { ...newJob, schedulesAdded, schedulesRemoved, jobLink: newJob.jobLink };
         }
 
         return null; // No changes for this job
     }).filter(job => job !== null); // Remove nulls (jobs without changes)
 };
 
-// Function to get jobs that were removed or had schedules removed
+// Function to get jobs that were removed
 export const getRemoved = (newJobs) => {
-    return oldJobs.map(oldJob => {
-        const newJob = newJobs.find(job => job.jobId === oldJob.jobId);
-        if (!newJob) {
-            // Job was removed
-            return { ...oldJob, schedulesAdded: [], schedulesRemoved: oldJob.schedules };
-        }
-
-        // Job still exists, check for schedule changes
-        const schedulesRemoved = getRemovedSchedules(oldJob.schedules, newJob.schedules);
-        if (schedulesRemoved.length > 0) {
-            return { ...oldJob, schedulesAdded: [], schedulesRemoved };
-        }
-
-        return null; // No changes for this job
-    }).filter(job => job !== null); // Remove nulls (jobs without changes)
+    return currentJobs.filter(currentJob => {
+        const newJob = newJobs.find(job => job.jobId === currentJob.jobId);
+        return !newJob; // Job is removed
+    });
 };
 
-// Function to update the oldJobs with newJobs after comparison
-export const updateOldJobs = (newJobs) => {
-    oldJobs = [...newJobs]; // Update the internal oldJobs after comparison
+// Function to update the currentJobs with newJobs after comparison
+export const updateCurrentJobs = (newJobs) => {
+    currentJobs = [...newJobs]; // Update the internal currentJobs after comparison
 };
 
 // Fetch all jobs along with their schedules
