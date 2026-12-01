@@ -1,8 +1,6 @@
 import { fetchJobsWithSchedules, getAdded, getRemoved, updateCurrentJobs } from './jobManager.js';
 import { loginBot, sendMessageToUser } from './discord.js'; // Using sendMessageToUser
-
-// List of site IDs the user wants to track
-const trackedSites = ['dpd6', 'dpd4', 'pdx7'];
+import { trackedSites, searchLocation } from './config.js'; // Site IDs and location come from .env
 
 // Helper function to get the current time in a readable format
 const getCurrentTime = () => {
@@ -12,12 +10,20 @@ const getCurrentTime = () => {
 
 // Function to check if a site is tracked
 const isTrackedSite = (siteIds) => {
+    if (trackedSites.length === 0) return true; // No TRACKED_SITES set: every site counts
     return siteIds.some(siteId => trackedSites.includes(siteId.toLowerCase())); // Compare in lowercase to handle case differences
 };
 
 // Function to detect changes in jobs and schedules
 const detectJobs = async () => {
-    const newJobs = await fetchJobsWithSchedules(); // Fetch new job data with schedules
+    let newJobs;
+    try {
+        newJobs = await fetchJobsWithSchedules(); // Fetch new job data with schedules
+    } catch (error) {
+        // Keep the previous job list and try again on the next poll
+        console.error(`[${getCurrentTime()}] Could not fetch jobs: ${error.message}`);
+        return;
+    }
 
     // Call getAdded and getRemoved
     const addedJobs = getAdded(newJobs);
@@ -82,6 +88,7 @@ const detectJobs = async () => {
 // Main function to run the job detection every minute
 const startJobDetection = async () => {
     await loginBot(); // Log in the Discord bot before starting detection
+    console.log(`Searching within ${searchLocation.distance} mi of ${searchLocation.lat}, ${searchLocation.lng}`);
     console.log('Starting job detection...');
     detectJobs(); // Initial job detection
 
